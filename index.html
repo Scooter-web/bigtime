@@ -117,13 +117,11 @@
   }
   @media (max-width: 700px) {
     .forecast-card {
-      left:16px;
-      right:auto;
-      top:max(42px, env(safe-area-inset-top));
-      bottom:auto;
+      position:static;
       transform:none;
-      width:max-content;
-      max-width:calc(100vw - 112px);
+      width:100%;
+      max-width:none;
+      margin:0 auto 1.5vh;
       padding:8px 10px;
       display:flex;
       align-items:center;
@@ -168,6 +166,19 @@
     </div>
   </div>
 
+  <aside class="forecast-card" aria-label="Tomorrow's forecast">
+    <div>
+      <div class="forecast-title">Tomorrow</div>
+      <div class="forecast-date" id="forecastDate">—</div>
+    </div>
+    <span class="forecast-icon" id="forecastIcon">🌤️</span>
+    <div>
+      <div class="forecast-temp" id="forecastTemp">—</div>
+      <div class="forecast-rain" id="forecastRain">— rain</div>
+    </div>
+    <div class="forecast-status" id="forecastStatus"></div>
+  </aside>
+
   <!-- Section 4: Rain + Humidity combined -->
   <div class="conditions-row">
     <span class="item">💧 <span class="rain-value" id="rainToday">—</span> today</span>
@@ -178,18 +189,6 @@
   </div>
 
 </div>
-<aside class="forecast-card" aria-label="Tomorrow's forecast">
-  <div>
-    <div class="forecast-title">Tomorrow</div>
-    <div class="forecast-date" id="forecastDate">—</div>
-  </div>
-  <span class="forecast-icon" id="forecastIcon">🌤️</span>
-  <div>
-    <div class="forecast-temp" id="forecastTemp">—</div>
-    <div class="forecast-rain" id="forecastRain">— rain</div>
-  </div>
-  <div class="forecast-status" id="forecastStatus"></div>
-</aside>
 <div class="source-indicator" id="sourceIndicator">Source: —</div>
 <button class="settings-btn" id="settingsBtn">⚙️</button>
 <div class="settings-panel" id="settingsPanel">
