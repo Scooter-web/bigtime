@@ -313,7 +313,7 @@ async function fetchTomorrowForecast(key){
 }
 
 // Outdoor (Open-Meteo)
-async function fetchOutdoorWeather(key){
+async function fetchOutdoorWeather(key, updateUI = true){
   try {
     let coords;
     if (key === 'auto'){
@@ -341,6 +341,7 @@ async function fetchOutdoorWeather(key){
     const data = await res.json();
     const current = data.current_weather || {};
     const tempF = current.temperature != null ? Math.round(current.temperature) : null;
+    if (!updateUI) return tempF;
     const weathercode = current.weathercode;
     const windMph = current.windspeed != null ? Math.round(current.windspeed) : null;
     // humidity + current gust from hourly
@@ -394,11 +395,12 @@ async function fetchOutdoorWeather(key){
     document.getElementById('status').textContent = 'Last updated: ' + new Date().toLocaleTimeString();
   } catch (err){
     console.error(err);
-    document.getElementById('status').textContent = 'Weather error: ' + (err.message || err);
+    if (updateUI) document.getElementById('status').textContent = 'Weather error: ' + (err.message || err);
+    return null;
   }
 }
 // PWS Data
-async function fetchPWS() {
+async function fetchPWS(updateUI = true) {
   const apiKey = "36cdfa6e59d844088dfa6e59d8640844";
   const stationId = "KINHUNTE19";
   try {
@@ -409,6 +411,8 @@ async function fetchPWS() {
     const data = await res.json();
     const obs = data.observations?.[0];
     if (!obs) throw new Error("No observation data");
+    const tempF = obs.imperial?.temp != null ? Math.round(obs.imperial.temp) : null;
+    if (!updateUI) return tempF;
     document.getElementById("temp").textContent = Math.round(obs.imperial.temp) + "°F";
     // Night → crescent moon, otherwise sun
     document.getElementById("weatherIcon").textContent = isNight() ? "🌙" : "☀️";
@@ -486,18 +490,44 @@ async function fetchPWS() {
       console.warn("Daily summary unavailable", e);
       document.getElementById("rainYesterday").textContent = "—";
     }
+    return tempF;
   } catch (err) {
     console.error(err);
-    document.getElementById("status").textContent = "PWS error: " + (err.message || err);
+    if (updateUI) document.getElementById("status").textContent = "PWS error: " + (err.message || err);
+    return null;
   }
 }
 // Source switcher
-function updateFromSource(){
+function temperatureDifferencePercent(a, b){
+  if (a == null || b == null) return null;
+  const mean = (Math.abs(a) + Math.abs(b)) / 2;
+  if (mean === 0) return a === b ? 0 : null;
+  return (Math.abs(a - b) / mean) * 100;
+}
+async function updateFromSource(){
   const src = document.getElementById('sourceSelect').value;
   const loc = document.getElementById('locationSelect').value;
-  if (src === 'outdoor') fetchOutdoorWeather(loc);
-  else fetchPWS();
-  fetchTomorrowForecast(src === 'outdoor' ? loc : 'huntertown');
+  if (src === 'outdoor'){
+    await fetchOutdoorWeather(loc);
+    fetchTomorrowForecast(loc);
+    return;
+  }
+
+  const [pwsTemp, outdoorTemp] = await Promise.all([
+    fetchPWS(),
+    fetchOutdoorWeather(loc, false)
+  ]);
+  const difference = temperatureDifferencePercent(pwsTemp, outdoorTemp);
+  if (difference != null && difference > 10){
+    sourceSelect.value = 'outdoor';
+    saveSettings();
+    await fetchOutdoorWeather(loc);
+    document.getElementById('status').textContent =
+      `Switched to Open-Meteo (${difference.toFixed(0)}% PWS difference)`;
+    fetchTomorrowForecast(loc);
+  } else {
+    fetchTomorrowForecast('huntertown');
+  }
 }
 // Settings
 const sourceSelect = document.getElementById('sourceSelect');
@@ -535,8 +565,7 @@ sourceSelect.addEventListener('change', () => {
 });
 locationSelect.addEventListener('change', () => {
   saveSettings();
-  if (sourceSelect.value === 'outdoor') fetchOutdoorWeather(locationSelect.value);
-  fetchTomorrowForecast(sourceSelect.value === 'outdoor' ? locationSelect.value : 'huntertown');
+  updateFromSource();
 });
 // Start
 loadSettings();
