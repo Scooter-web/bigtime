@@ -81,6 +81,15 @@
     margin-top:8px;
     min-height:1em;
   }
+  .next-forecast-card {
+    left:max(24px, env(safe-area-inset-left));
+    right:auto;
+  }
+  .next-hours { display:flex; justify-content:space-around; gap:4px; margin-top:12px; }
+  .next-hour { display:flex; flex:1; flex-direction:column; align-items:center; gap:4px; }
+  .next-hour-time { color:#aaa; font-size:0.78rem; }
+  .next-hour-icon { font-size:1.6rem; line-height:1.1; }
+  .next-hour-temp { color:#ff9500; font-size:1rem; font-weight:600; }
 
   .settings-btn { position:fixed; bottom:max(20px, env(safe-area-inset-bottom)); right:max(20px, env(safe-area-inset-right)); width:44px; height:44px; border:none; background:transparent; color:#555; font-size:1.8rem; cursor:pointer; z-index: 10; }
   .source-indicator { position:fixed; top:max(16px, env(safe-area-inset-top)); right:max(16px, env(safe-area-inset-right)); color:#777; font-size:0.78rem; letter-spacing:0.3px; z-index:10; }
@@ -112,6 +121,7 @@
       width:180px;
       padding:12px;
     }
+    .next-forecast-card { left:max(18px, env(safe-area-inset-left)); right:auto; }
     .forecast-icon { font-size:2.4rem; margin:8px 0 4px; }
     .forecast-temp { font-size:1.5rem; }
   }
@@ -137,6 +147,7 @@
     .forecast-icon { margin:0; font-size:2rem; }
     .forecast-rain { margin:0; }
     .forecast-status { display:none; }
+    .next-forecast-card { display:none; }
   }
   @media (max-width: 700px) and (max-height: 700px) {
     body { padding-bottom:max(16px, env(safe-area-inset-bottom)); }
@@ -203,6 +214,27 @@
   </aside>
 
 </div>
+<aside class="forecast-card next-forecast-card" aria-label="Forecast for the next three hours">
+  <div class="forecast-title">Next 3 Hours</div>
+  <div class="next-hours">
+    <div class="next-hour">
+      <span class="next-hour-time" id="nextHourTime1">—</span>
+      <span class="next-hour-icon" id="nextHourIcon1">⛅</span>
+      <span class="next-hour-temp" id="nextHourTemp1">—</span>
+    </div>
+    <div class="next-hour">
+      <span class="next-hour-time" id="nextHourTime2">—</span>
+      <span class="next-hour-icon" id="nextHourIcon2">⛅</span>
+      <span class="next-hour-temp" id="nextHourTemp2">—</span>
+    </div>
+    <div class="next-hour">
+      <span class="next-hour-time" id="nextHourTime3">—</span>
+      <span class="next-hour-icon" id="nextHourIcon3">⛅</span>
+      <span class="next-hour-temp" id="nextHourTemp3">—</span>
+    </div>
+  </div>
+  <div class="forecast-status" id="nextForecastStatus"></div>
+</aside>
 <div class="source-indicator" id="sourceIndicator">Source: —</div>
 <button class="settings-btn" id="settingsBtn">⚙️</button>
 <div class="settings-panel" id="settingsPanel">
@@ -296,6 +328,7 @@ async function fetchTomorrowForecast(key){
       String(tomorrow.getDate()).padStart(2, '0');
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}` +
       `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum` +
+      `&hourly=temperature_2m,weather_code&current=temperature_2m` +
       `&forecast_days=2&timezone=auto&temperature_unit=fahrenheit&precipitation_unit=inch`;
     const res = await fetch(url);
     if (!res.ok) throw new Error('Forecast fetch failed: ' + res.status);
@@ -325,9 +358,37 @@ async function fetchTomorrowForecast(key){
       [chance, amount].filter(Boolean).join(' · ') || 'No rain expected';
     document.getElementById('forecastStatus').textContent =
       'Updated ' + new Date().toLocaleTimeString([], { hour:'numeric', minute:'2-digit' });
+    try {
+      const hourly = data.hourly;
+      const currentHour = data.current?.time?.slice(0, 13);
+      const currentIndex = hourly?.time?.findIndex(time => time.slice(0, 13) === currentHour) ?? -1;
+      if (currentIndex < 0 || !hourly.temperature_2m || !hourly.weather_code) {
+        throw new Error('No hourly forecast data');
+      }
+      for (let offset = 1; offset <= 3; offset++) {
+        const index = currentIndex + offset;
+        const time = hourly.time[index];
+        const temperature = hourly.temperature_2m[index];
+        const code = hourly.weather_code[index];
+        if (time == null || temperature == null || code == null) {
+          throw new Error('Incomplete hourly forecast data');
+        }
+        const hour = Number(time.slice(11, 13));
+        document.getElementById(`nextHourTime${offset}`).textContent =
+          `${hour % 12 || 12}${hour < 12 ? ' AM' : ' PM'}`;
+        document.getElementById(`nextHourIcon${offset}`).textContent = weatherEmoji(code);
+        document.getElementById(`nextHourTemp${offset}`).textContent = `${Math.round(temperature)}°`;
+      }
+      document.getElementById('nextForecastStatus').textContent =
+        'Updated ' + new Date().toLocaleTimeString([], { hour:'numeric', minute:'2-digit' });
+    } catch (err) {
+      console.error(err);
+      document.getElementById('nextForecastStatus').textContent = 'Forecast unavailable';
+    }
   } catch (err){
     console.error(err);
     document.getElementById('forecastStatus').textContent = 'Forecast unavailable';
+    document.getElementById('nextForecastStatus').textContent = 'Forecast unavailable';
   }
 }
 
