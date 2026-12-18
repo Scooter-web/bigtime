@@ -83,6 +83,7 @@
   }
 
   .settings-btn { position:fixed; bottom:max(20px, env(safe-area-inset-bottom)); right:max(20px, env(safe-area-inset-right)); width:44px; height:44px; border:none; background:transparent; color:#555; font-size:1.8rem; cursor:pointer; z-index: 10; }
+  .source-indicator { position:fixed; top:max(16px, env(safe-area-inset-top)); right:max(16px, env(safe-area-inset-right)); color:#777; font-size:0.78rem; letter-spacing:0.3px; z-index:10; }
   .settings-panel { position:fixed; inset:0; background:rgba(0,0,0,0.9); display:none; padding:20px; z-index:100; align-items:center; justify-content:center; }
   .settings-panel.open { display:flex; }
   .settings-card { background:#1c1c1e; padding:24px; border-radius:20px; width:100%; max-width:360px; border: 1px solid #333; }
@@ -185,6 +186,7 @@
   </div>
   <div class="forecast-status" id="forecastStatus"></div>
 </aside>
+<div class="source-indicator" id="sourceIndicator">Source: —</div>
 <button class="settings-btn" id="settingsBtn">⚙️</button>
 <div class="settings-panel" id="settingsPanel">
   <div class="settings-card">
@@ -504,28 +506,42 @@ function temperatureDifferencePercent(a, b){
   if (mean === 0) return a === b ? 0 : null;
   return (Math.abs(a - b) / mean) * 100;
 }
+function updateSourceIndicator(){
+  const src = sourceSelect.value;
+  document.getElementById('sourceIndicator').textContent =
+    src === 'outdoor' ? 'Source: Open-Meteo' : 'Source: PWS';
+}
+let sourceUpdateGeneration = 0;
 async function updateFromSource(){
   const src = document.getElementById('sourceSelect').value;
   const loc = document.getElementById('locationSelect').value;
+  const generation = ++sourceUpdateGeneration;
+  updateSourceIndicator();
   if (src === 'outdoor'){
     await fetchOutdoorWeather(loc);
+    if (generation !== sourceUpdateGeneration) return;
     fetchTomorrowForecast(loc);
     return;
   }
 
   const [pwsTemp, outdoorTemp] = await Promise.all([
-    fetchPWS(),
+    fetchPWS(false),
     fetchOutdoorWeather(loc, false)
   ]);
+  if (generation !== sourceUpdateGeneration) return;
   const difference = temperatureDifferencePercent(pwsTemp, outdoorTemp);
-  if (difference != null && difference > 10){
+  if (outdoorTemp != null && ((pwsTemp == null) || (difference != null && difference > 10))){
     sourceSelect.value = 'outdoor';
     saveSettings();
+    updateSourceIndicator();
     await fetchOutdoorWeather(loc);
-    document.getElementById('status').textContent =
-      `Switched to Open-Meteo (${difference.toFixed(0)}% PWS difference)`;
+    if (generation !== sourceUpdateGeneration) return;
+    document.getElementById('status').textContent = pwsTemp == null
+      ? 'Switched to Open-Meteo (PWS unavailable)'
+      : `Switched to Open-Meteo (${difference.toFixed(0)}% PWS difference)`;
     fetchTomorrowForecast(loc);
   } else {
+    await fetchPWS();
     fetchTomorrowForecast('huntertown');
   }
 }
