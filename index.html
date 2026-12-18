@@ -118,13 +118,17 @@
   @media (max-width: 700px) {
     .forecast-card {
       left:16px;
-      right:16px;
-      bottom:16px;
-      width:auto;
+      right:auto;
+      top:max(42px, env(safe-area-inset-top));
+      bottom:auto;
+      transform:none;
+      width:max-content;
+      max-width:calc(100vw - 112px);
+      padding:8px 10px;
       display:flex;
       align-items:center;
       justify-content:center;
-      gap:12px;
+      gap:8px;
     }
     .forecast-date { margin:0; }
     .forecast-icon { margin:0; font-size:2rem; }
