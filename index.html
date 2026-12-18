@@ -35,6 +35,53 @@
   .conditions-row .humidity-value { color:#34c759; font-weight:500; }
   .conditions-row .sep { color:#333; }
 
+  /* Tomorrow forecast */
+  .forecast-card {
+    position:fixed;
+    right:max(24px, env(safe-area-inset-right));
+    top:50%;
+    transform:translateY(-50%);
+    width:220px;
+    padding:18px 16px;
+    background:#111;
+    border:1px solid #262626;
+    border-radius:16px;
+    text-align:center;
+  }
+  .forecast-title {
+    color:#777;
+    font-size:0.82rem;
+    text-transform:uppercase;
+    letter-spacing:1.2px;
+  }
+  .forecast-date {
+    color:#aaa;
+    font-size:1rem;
+    margin-top:4px;
+  }
+  .forecast-icon {
+    display:block;
+    font-size:3.2rem;
+    line-height:1.1;
+    margin:12px 0 6px;
+  }
+  .forecast-temp {
+    color:#ff9500;
+    font-size:2rem;
+    font-weight:700;
+  }
+  .forecast-rain {
+    color:#7ec8ff;
+    font-size:0.95rem;
+    margin-top:8px;
+  }
+  .forecast-status {
+    color:#666;
+    font-size:0.78rem;
+    margin-top:8px;
+    min-height:1em;
+  }
+
   .settings-btn { position:fixed; bottom:max(20px, env(safe-area-inset-bottom)); right:max(20px, env(safe-area-inset-right)); width:44px; height:44px; border:none; background:transparent; color:#555; font-size:1.8rem; cursor:pointer; z-index: 10; }
   .settings-panel { position:fixed; inset:0; background:rgba(0,0,0,0.9); display:none; padding:20px; z-index:100; align-items:center; justify-content:center; }
   .settings-panel.open { display:flex; }
@@ -54,6 +101,34 @@
     .wind-stat .val { font-size:2.6rem; }
     .wind-stat .lbl { font-size:1rem; }
     .conditions-row { font-size:2rem; gap:2.2rem; }
+  }
+  @media (max-width: 1100px) {
+    .forecast-card {
+      position:fixed;
+      top:auto;
+      bottom:max(18px, env(safe-area-inset-bottom));
+      right:max(18px, env(safe-area-inset-right));
+      width:180px;
+      padding:12px;
+    }
+    .forecast-icon { font-size:2.4rem; margin:8px 0 4px; }
+    .forecast-temp { font-size:1.5rem; }
+  }
+  @media (max-width: 700px) {
+    .forecast-card {
+      left:16px;
+      right:16px;
+      bottom:16px;
+      width:auto;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap:12px;
+    }
+    .forecast-date { margin:0; }
+    .forecast-icon { margin:0; font-size:2rem; }
+    .forecast-rain { margin:0; }
+    .forecast-status { display:none; }
   }
 </style>
 </head>
@@ -98,6 +173,18 @@
   </div>
 
 </div>
+<aside class="forecast-card" aria-label="Tomorrow's forecast">
+  <div>
+    <div class="forecast-title">Tomorrow</div>
+    <div class="forecast-date" id="forecastDate">—</div>
+  </div>
+  <span class="forecast-icon" id="forecastIcon">🌤️</span>
+  <div>
+    <div class="forecast-temp" id="forecastTemp">—</div>
+    <div class="forecast-rain" id="forecastRain">— rain</div>
+  </div>
+  <div class="forecast-status" id="forecastStatus"></div>
+</aside>
 <button class="settings-btn" id="settingsBtn">⚙️</button>
 <div class="settings-panel" id="settingsPanel">
   <div class="settings-card">
@@ -166,6 +253,65 @@ const LOCS = {
   fortwayne:  { lat: 41.0793, lon: -85.1394 },
   indianapolis:{ lat: 39.7684, lon: -86.1581 }
 };
+
+async function fetchTomorrowForecast(key){
+  try {
+    let coords;
+    if (key === 'auto'){
+      coords = await new Promise((resolve) => {
+        if (!navigator.geolocation) return resolve(LOCS.huntertown);
+        navigator.geolocation.getCurrentPosition(
+          pos => resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
+          () => resolve(LOCS.huntertown),
+          { timeout: 5000 }
+        );
+      });
+    } else {
+      coords = LOCS[key] || LOCS.huntertown;
+    }
+
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const tomorrowStr = tomorrow.getFullYear() + '-' +
+      String(tomorrow.getMonth() + 1).padStart(2, '0') + '-' +
+      String(tomorrow.getDate()).padStart(2, '0');
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}` +
+      `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum` +
+      `&forecast_days=2&timezone=auto&temperature_unit=fahrenheit&precipitation_unit=inch`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('Forecast fetch failed: ' + res.status);
+    const data = await res.json();
+    const daily = data.daily;
+    if (!daily || !daily.time) throw new Error('No forecast data');
+
+    let index = daily.time.findIndex(date => date === tomorrowStr);
+    if (index === -1) index = daily.time.length > 1 ? 1 : 0;
+
+    const high = daily.temperature_2m_max?.[index];
+    const low = daily.temperature_2m_min?.[index];
+    const code = daily.weather_code?.[index];
+    const rainChance = daily.precipitation_probability_max?.[index];
+    const rainAmount = daily.precipitation_sum?.[index];
+
+    document.getElementById('forecastDate').textContent =
+      tomorrow.toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' });
+    document.getElementById('forecastIcon').textContent = weatherEmoji(code);
+    document.getElementById('forecastTemp').textContent =
+      high != null && low != null
+        ? `${Math.round(high)}° / ${Math.round(low)}°`
+        : '—';
+    const chance = rainChance != null ? `${Math.round(rainChance)}% chance` : '';
+    const amount = rainAmount != null ? `${rainAmount.toFixed(2)}"` : '';
+    document.getElementById('forecastRain').textContent =
+      [chance, amount].filter(Boolean).join(' · ') || 'No rain expected';
+    document.getElementById('forecastStatus').textContent =
+      'Updated ' + new Date().toLocaleTimeString([], { hour:'numeric', minute:'2-digit' });
+  } catch (err){
+    console.error(err);
+    document.getElementById('forecastStatus').textContent = 'Forecast unavailable';
+  }
+}
+
 // Outdoor (Open-Meteo)
 async function fetchOutdoorWeather(key){
   try {
@@ -351,6 +497,7 @@ function updateFromSource(){
   const loc = document.getElementById('locationSelect').value;
   if (src === 'outdoor') fetchOutdoorWeather(loc);
   else fetchPWS();
+  fetchTomorrowForecast(src === 'outdoor' ? loc : 'huntertown');
 }
 // Settings
 const sourceSelect = document.getElementById('sourceSelect');
@@ -389,6 +536,7 @@ sourceSelect.addEventListener('change', () => {
 locationSelect.addEventListener('change', () => {
   saveSettings();
   if (sourceSelect.value === 'outdoor') fetchOutdoorWeather(locationSelect.value);
+  fetchTomorrowForecast(sourceSelect.value === 'outdoor' ? locationSelect.value : 'huntertown');
 });
 // Start
 loadSettings();
