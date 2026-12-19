@@ -29,7 +29,8 @@
   .wind-stat { display:flex; flex-direction:column; align-items:center; }
   .wind-stat .val { font-size:1.9rem; color:#eee; font-weight:600; }
   .wind-reading { display:flex; align-items:baseline; gap:0.9rem; }
-  .wind-direction { color:#ffd60a; font-size:0.68em; font-weight:400; }
+  .wind-direction { display:flex; flex-direction:column; align-items:center; color:#ffd60a; font-size:0.68em; font-weight:400; line-height:1; }
+  .wind-direction-arrow { display:inline-block; font-size:0.8em; transform:rotate(0deg); }
   .wind-stat .lbl { font-size:0.85rem; color:#777; text-transform:uppercase; letter-spacing:0.5px; margin-top:2px; }
   .wind-stat.high .val { color:#ff6b35; }
 
@@ -197,7 +198,10 @@
     <div class="wind-stat">
       <span class="val wind-reading">
         <span id="windVal">—</span>
-        <span class="wind-direction" id="windDirection" aria-label="Wind direction in degrees">—°</span>
+        <span class="wind-direction" aria-label="Wind direction in degrees">
+          <span class="wind-direction-arrow" id="windDirectionArrow" aria-hidden="true">↑</span>
+          <span id="windDirection">—°</span>
+        </span>
       </span>
       <span class="lbl">Wind</span>
     </div>
@@ -348,6 +352,18 @@ function heatIndex(T,R){
   if (T < 80) return Math.round(0.5*(T+61+((T-68)*1.2)+(R*0.094)));
   const HI = -42.379 + 2.04901523 * T + 10.14333127 * R - 0.22475541 * T * R - 6.83783e-3 * T * T - 5.481717e-2 * R * R + 1.22874e-3 * T * T * R + 8.5282e-4 * T * R * R - 1.99e-6 * T * T * R * R;
   return Math.round(HI);
+}
+function setWindDirection(direction){
+  const label = document.getElementById('windDirection');
+  const arrow = document.getElementById('windDirectionArrow');
+  if (typeof direction !== 'number' || !Number.isFinite(direction)){
+    label.textContent = '—°';
+    arrow.style.transform = 'rotate(0deg)';
+    return;
+  }
+  const degrees = ((direction % 360) + 360) % 360;
+  label.textContent = `${Math.round(degrees) % 360}°`;
+  arrow.style.transform = `rotate(${degrees}deg)`;
 }
 function weatherEmoji(code, isDay = true){
   if (code === 0) return isDay ? '☀️' : '🌙';
@@ -533,8 +549,7 @@ async function fetchOutdoorWeather(key, updateUI = true){
     document.getElementById('rainToday').textContent = rainToday;
     document.getElementById('rainYesterday').textContent = rainYesterday;
     document.getElementById('windVal').textContent = windMph != null ? windMph + ' mph' : '—';
-    document.getElementById('windDirection').textContent =
-      windDirection != null ? `${Math.round(windDirection)}°` : '—°';
+    setWindDirection(windDirection);
     document.getElementById('gustVal').textContent = currentGust != null ? Math.round(currentGust) + ' mph' : '—';
     document.getElementById('highVal').textContent = highestToday != null ? highestToday + ' mph' : '—';
     document.getElementById('humidityVal').textContent = humidity != null ? Math.round(humidity) + '%' : '—';
@@ -574,8 +589,7 @@ async function fetchPWS(updateUI = true) {
     const windDirection = obs.winddir;
     const gust = obs.imperial.windGust;
     document.getElementById("windVal").textContent = wind != null ? Math.round(wind) + " mph" : "—";
-    document.getElementById("windDirection").textContent =
-      windDirection != null ? Math.round(windDirection) + "°" : "—°";
+    setWindDirection(windDirection);
     document.getElementById("gustVal").textContent = gust != null ? Math.round(gust) + " mph" : "—";
     // High starts as current gust (will be overwritten below once today's high is computed)
     document.getElementById("highVal").textContent = gust != null ? Math.round(gust) + " mph" : "—";
