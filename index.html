@@ -361,7 +361,7 @@ function setWindDirection(direction){
     arrow.style.transform = 'translateX(-50%) rotate(0deg)';
     return;
   }
-  const degrees = ((direction % 360) + 360) % 360;
+  const degrees = (((direction % 360) + 360) % 360 + 180) % 360;
   label.textContent = `${Math.round(degrees) % 360}°`;
   arrow.style.transform = `translateX(-50%) rotate(${degrees}deg)`;
 }
