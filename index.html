@@ -99,6 +99,7 @@
     margin-top:12px;
   }
   .next-hour { display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .next-hour.partly-cloudy { background:rgba(126,200,255,0.14); border-radius:8px; }
   .next-hour-time { color:#aaa; font-size:0.78rem; }
   .next-hour-icon { font-size:1.6rem; line-height:1.1; }
   .next-hour-temp { color:#ff9500; font-size:1rem; font-weight:600; }
@@ -432,6 +433,9 @@ async function fetchTomorrowForecast(key){
         document.getElementById(`nextHourTime${offset}`).textContent =
           `${hour % 12 || 12}${hour < 12 ? ' AM' : ' PM'}`;
         document.getElementById(`nextHourIcon${offset}`).textContent = weatherEmoji(code, isDay === 1);
+        document.getElementById(`nextHourIcon${offset}`).parentElement.classList.toggle(
+          'partly-cloudy', code === 1 || code === 2
+        );
         document.getElementById(`nextHourTemp${offset}`).textContent = `${Math.round(temperature)}°`;
       }
       document.getElementById('nextForecastStatus').textContent =
