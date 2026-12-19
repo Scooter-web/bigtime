@@ -28,6 +28,8 @@
   .wind-card { background:#111; border:1px solid #262626; border-radius:16px; padding:1.4vh 2rem; margin-bottom:2vh; display:flex; justify-content:center; gap:2.2rem; flex-wrap:wrap; }
   .wind-stat { display:flex; flex-direction:column; align-items:center; }
   .wind-stat .val { font-size:1.9rem; color:#eee; font-weight:600; }
+  .wind-reading { display:flex; align-items:baseline; gap:0.45rem; }
+  .wind-direction { color:#aaa; font-size:0.68em; font-weight:400; }
   .wind-stat .lbl { font-size:0.85rem; color:#777; text-transform:uppercase; letter-spacing:0.5px; margin-top:2px; }
   .wind-stat.high .val { color:#ff6b35; }
 
@@ -100,11 +102,13 @@
   }
   .next-hour { display:flex; flex-direction:column; align-items:center; gap:4px; }
   .next-hour.partly-cloudy {
-    background:rgba(126,200,255,0.3);
+    background:rgba(126,200,255,0.38);
+    border:1px solid #7ec8ff;
     border-radius:8px;
+    box-shadow:0 0 10px rgba(126,200,255,0.45);
   }
   .next-hour.partly-cloudy .next-hour-icon {
-    filter:brightness(1.5) drop-shadow(0 0 4px rgba(255,255,255,0.85));
+    filter:brightness(1.7) drop-shadow(0 0 6px #fff);
   }
   .next-hour-time { color:#aaa; font-size:0.78rem; }
   .next-hour-icon { font-size:1.6rem; line-height:1.1; }
@@ -197,7 +201,10 @@
   <!-- Section 3: Wind, grouped into one card -->
   <div class="wind-card">
     <div class="wind-stat">
-      <span class="val" id="windVal">—</span>
+      <span class="val wind-reading">
+        <span id="windVal">—</span>
+        <span class="wind-direction" id="windDirection" aria-label="Wind direction in degrees">—°</span>
+      </span>
       <span class="lbl">Wind</span>
     </div>
     <div class="wind-stat">
@@ -492,6 +499,7 @@ async function fetchOutdoorWeather(key, updateUI = true){
     if (!updateUI) return tempF;
     const weathercode = current.weathercode;
     const windMph = current.windspeed != null ? Math.round(current.windspeed) : null;
+    const windDirection = current.winddirection;
     // humidity + current gust from hourly
     let humidity = null;
     let currentGust = null;
@@ -531,6 +539,8 @@ async function fetchOutdoorWeather(key, updateUI = true){
     document.getElementById('rainToday').textContent = rainToday;
     document.getElementById('rainYesterday').textContent = rainYesterday;
     document.getElementById('windVal').textContent = windMph != null ? windMph + ' mph' : '—';
+    document.getElementById('windDirection').textContent =
+      windDirection != null ? `${Math.round(windDirection)}°` : '—°';
     document.getElementById('gustVal').textContent = currentGust != null ? Math.round(currentGust) + ' mph' : '—';
     document.getElementById('highVal').textContent = highestToday != null ? highestToday + ' mph' : '—';
     document.getElementById('humidityVal').textContent = humidity != null ? Math.round(humidity) + '%' : '—';
@@ -567,8 +577,11 @@ async function fetchPWS(updateUI = true) {
     }
     document.getElementById("heatIndex").textContent = "Feels Like " + Math.round(obs.imperial.heatIndex) + "°";
     const wind = obs.imperial.windSpeed;
+    const windDirection = obs.winddir;
     const gust = obs.imperial.windGust;
     document.getElementById("windVal").textContent = wind != null ? Math.round(wind) + " mph" : "—";
+    document.getElementById("windDirection").textContent =
+      windDirection != null ? Math.round(windDirection) + "°" : "—°";
     document.getElementById("gustVal").textContent = gust != null ? Math.round(gust) + " mph" : "—";
     // High starts as current gust (will be overwritten below once today's high is computed)
     document.getElementById("highVal").textContent = gust != null ? Math.round(gust) + " mph" : "—";
