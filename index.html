@@ -84,9 +84,15 @@
   .next-forecast-card {
     left:max(24px, env(safe-area-inset-left));
     right:auto;
+    width:300px;
   }
-  .next-hours { display:flex; justify-content:space-around; gap:4px; margin-top:12px; }
-  .next-hour { display:flex; flex:1; flex-direction:column; align-items:center; gap:4px; }
+  .next-hours {
+    display:grid;
+    grid-template-columns:repeat(4, minmax(0, 1fr));
+    gap:10px 4px;
+    margin-top:12px;
+  }
+  .next-hour { display:flex; flex-direction:column; align-items:center; gap:4px; }
   .next-hour-time { color:#aaa; font-size:0.78rem; }
   .next-hour-icon { font-size:1.6rem; line-height:1.1; }
   .next-hour-temp { color:#ff9500; font-size:1rem; font-weight:600; }
@@ -121,7 +127,7 @@
       width:180px;
       padding:12px;
     }
-    .next-forecast-card { left:max(18px, env(safe-area-inset-left)); right:auto; }
+    .next-forecast-card { left:max(18px, env(safe-area-inset-left)); right:auto; width:280px; }
     .forecast-icon { font-size:2.4rem; margin:8px 0 4px; }
     .forecast-temp { font-size:1.5rem; }
   }
@@ -214,8 +220,8 @@
   </aside>
 
 </div>
-<aside class="forecast-card next-forecast-card" aria-label="Forecast for the next three hours">
-  <div class="forecast-title">Next 3 Hours</div>
+<aside class="forecast-card next-forecast-card" aria-label="Forecast for the next 12 hours">
+  <div class="forecast-title">Next 12 Hours</div>
   <div class="next-hours">
     <div class="next-hour">
       <span class="next-hour-time" id="nextHourTime1">—</span>
@@ -231,6 +237,51 @@
       <span class="next-hour-time" id="nextHourTime3">—</span>
       <span class="next-hour-icon" id="nextHourIcon3">⛅</span>
       <span class="next-hour-temp" id="nextHourTemp3">—</span>
+    </div>
+    <div class="next-hour">
+      <span class="next-hour-time" id="nextHourTime4">—</span>
+      <span class="next-hour-icon" id="nextHourIcon4">⛅</span>
+      <span class="next-hour-temp" id="nextHourTemp4">—</span>
+    </div>
+    <div class="next-hour">
+      <span class="next-hour-time" id="nextHourTime5">—</span>
+      <span class="next-hour-icon" id="nextHourIcon5">⛅</span>
+      <span class="next-hour-temp" id="nextHourTemp5">—</span>
+    </div>
+    <div class="next-hour">
+      <span class="next-hour-time" id="nextHourTime6">—</span>
+      <span class="next-hour-icon" id="nextHourIcon6">⛅</span>
+      <span class="next-hour-temp" id="nextHourTemp6">—</span>
+    </div>
+    <div class="next-hour">
+      <span class="next-hour-time" id="nextHourTime7">—</span>
+      <span class="next-hour-icon" id="nextHourIcon7">⛅</span>
+      <span class="next-hour-temp" id="nextHourTemp7">—</span>
+    </div>
+    <div class="next-hour">
+      <span class="next-hour-time" id="nextHourTime8">—</span>
+      <span class="next-hour-icon" id="nextHourIcon8">⛅</span>
+      <span class="next-hour-temp" id="nextHourTemp8">—</span>
+    </div>
+    <div class="next-hour">
+      <span class="next-hour-time" id="nextHourTime9">—</span>
+      <span class="next-hour-icon" id="nextHourIcon9">⛅</span>
+      <span class="next-hour-temp" id="nextHourTemp9">—</span>
+    </div>
+    <div class="next-hour">
+      <span class="next-hour-time" id="nextHourTime10">—</span>
+      <span class="next-hour-icon" id="nextHourIcon10">⛅</span>
+      <span class="next-hour-temp" id="nextHourTemp10">—</span>
+    </div>
+    <div class="next-hour">
+      <span class="next-hour-time" id="nextHourTime11">—</span>
+      <span class="next-hour-icon" id="nextHourIcon11">⛅</span>
+      <span class="next-hour-temp" id="nextHourTemp11">—</span>
+    </div>
+    <div class="next-hour">
+      <span class="next-hour-time" id="nextHourTime12">—</span>
+      <span class="next-hour-icon" id="nextHourIcon12">⛅</span>
+      <span class="next-hour-temp" id="nextHourTemp12">—</span>
     </div>
   </div>
   <div class="forecast-status" id="nextForecastStatus"></div>
@@ -365,7 +416,7 @@ async function fetchTomorrowForecast(key){
       if (currentIndex < 0 || !hourly.temperature_2m || !hourly.weather_code) {
         throw new Error('No hourly forecast data');
       }
-      for (let offset = 1; offset <= 3; offset++) {
+      for (let offset = 1; offset <= 12; offset++) {
         const index = currentIndex + offset;
         const time = hourly.time[index];
         const temperature = hourly.temperature_2m[index];
