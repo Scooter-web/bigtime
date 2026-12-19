@@ -28,9 +28,9 @@
   .wind-card { background:#111; border:1px solid #262626; border-radius:16px; padding:1.4vh 2rem; margin-bottom:2vh; display:flex; justify-content:center; gap:2.2rem; flex-wrap:wrap; }
   .wind-stat { display:flex; flex-direction:column; align-items:center; }
   .wind-stat .val { font-size:1.9rem; color:#eee; font-weight:600; }
-  .wind-reading { display:flex; align-items:baseline; gap:0.9rem; }
-  .wind-direction { display:flex; flex-direction:column; align-items:center; color:#ffd60a; font-size:0.68em; font-weight:400; line-height:1; }
-  .wind-direction-arrow { display:inline-block; font-size:0.8em; transform:rotate(0deg); }
+  .wind-reading { display:flex; align-items:center; gap:0.9rem; }
+  .wind-direction { position:relative; display:block; color:#ffd60a; font-size:0.68em; font-weight:400; line-height:1; }
+  .wind-direction-arrow { position:absolute; top:-0.75em; left:50%; display:inline-block; font-size:1.2em; transform:translateX(-50%) rotate(0deg); }
   .wind-stat .lbl { font-size:0.85rem; color:#777; text-transform:uppercase; letter-spacing:0.5px; margin-top:2px; }
   .wind-stat.high .val { color:#ff6b35; }
 
@@ -358,12 +358,12 @@ function setWindDirection(direction){
   const arrow = document.getElementById('windDirectionArrow');
   if (typeof direction !== 'number' || !Number.isFinite(direction)){
     label.textContent = '—°';
-    arrow.style.transform = 'rotate(0deg)';
+    arrow.style.transform = 'translateX(-50%) rotate(0deg)';
     return;
   }
   const degrees = ((direction % 360) + 360) % 360;
   label.textContent = `${Math.round(degrees) % 360}°`;
-  arrow.style.transform = `rotate(${degrees}deg)`;
+  arrow.style.transform = `translateX(-50%) rotate(${degrees}deg)`;
 }
 function weatherEmoji(code, isDay = true){
   if (code === 0) return isDay ? '☀️' : '🌙';
