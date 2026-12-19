@@ -332,11 +332,7 @@ function updateClock(){
 setInterval(updateClock,1000);
 updateClock();
 
-// Night for the icon: 9 PM – 5:59 AM
-function isNight() {
-  const h = new Date().getHours();
-  return h >= 21 || h < 6;
-}
+let daylightStatus = null;
 
 // Heat Index
 function heatIndex(T,R){
@@ -345,9 +341,10 @@ function heatIndex(T,R){
   const HI = -42.379 + 2.04901523 * T + 10.14333127 * R - 0.22475541 * T * R - 6.83783e-3 * T * T - 5.481717e-2 * R * R + 1.22874e-3 * T * T * R + 8.5282e-4 * T * R * R - 1.99e-6 * T * T * R * R;
   return Math.round(HI);
 }
-function weatherEmoji(code){
-  if (code === 0) return '☀️';
-  if (code === 1 || code === 2 || code === 3) return '⛅';
+function weatherEmoji(code, isDay = true){
+  if (code === 0) return isDay ? '☀️' : '🌙';
+  if (code === 1 || code === 2) return isDay ? '⛅' : '🌙☁️';
+  if (code === 3) return '☁️';
   if ([45,48].includes(code)) return '🌫️';
   if ([51,53,55,56,57].includes(code)) return '🌦️';
   if ([61,63,65,66,67].includes(code)) return '🌧️';
@@ -385,7 +382,7 @@ async function fetchTomorrowForecast(key){
       String(tomorrow.getDate()).padStart(2, '0');
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}` +
       `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum` +
-      `&hourly=temperature_2m,weather_code&current=temperature_2m` +
+      `&hourly=temperature_2m,weather_code,is_day&current=temperature_2m` +
       `&forecast_days=2&timezone=auto&temperature_unit=fahrenheit&precipitation_unit=inch`;
     const res = await fetch(url);
     if (!res.ok) throw new Error('Forecast fetch failed: ' + res.status);
@@ -427,13 +424,14 @@ async function fetchTomorrowForecast(key){
         const time = hourly.time[index];
         const temperature = hourly.temperature_2m[index];
         const code = hourly.weather_code[index];
-        if (time == null || temperature == null || code == null) {
+        const isDay = hourly.is_day?.[index];
+        if (time == null || temperature == null || code == null || isDay == null) {
           throw new Error('Incomplete hourly forecast data');
         }
         const hour = Number(time.slice(11, 13));
         document.getElementById(`nextHourTime${offset}`).textContent =
           `${hour % 12 || 12}${hour < 12 ? ' AM' : ' PM'}`;
-        document.getElementById(`nextHourIcon${offset}`).textContent = weatherEmoji(code);
+        document.getElementById(`nextHourIcon${offset}`).textContent = weatherEmoji(code, isDay === 1);
         document.getElementById(`nextHourTemp${offset}`).textContent = `${Math.round(temperature)}°`;
       }
       document.getElementById('nextForecastStatus').textContent =
@@ -478,6 +476,9 @@ async function fetchOutdoorWeather(key, updateUI = true){
     const data = await res.json();
     const current = data.current_weather || {};
     const tempF = current.temperature != null ? Math.round(current.temperature) : null;
+    daylightStatus = current.is_day === 0 || current.is_day === 1
+      ? current.is_day === 1
+      : null;
     if (!updateUI) return tempF;
     const weathercode = current.weathercode;
     const windMph = current.windspeed != null ? Math.round(current.windspeed) : null;
@@ -516,7 +517,7 @@ async function fetchOutdoorWeather(key, updateUI = true){
       });
     }
     if (tempF != null) document.getElementById('temp').textContent = tempF + '°F';
-    document.getElementById('weatherIcon').textContent = weatherEmoji(weathercode);
+    document.getElementById('weatherIcon').textContent = weatherEmoji(weathercode, daylightStatus !== false);
     document.getElementById('rainToday').textContent = rainToday;
     document.getElementById('rainYesterday').textContent = rainYesterday;
     document.getElementById('windVal').textContent = windMph != null ? windMph + ' mph' : '—';
@@ -551,8 +552,9 @@ async function fetchPWS(updateUI = true) {
     const tempF = obs.imperial?.temp != null ? Math.round(obs.imperial.temp) : null;
     if (!updateUI) return tempF;
     document.getElementById("temp").textContent = Math.round(obs.imperial.temp) + "°F";
-    // Night → crescent moon, otherwise sun
-    document.getElementById("weatherIcon").textContent = isNight() ? "🌙" : "☀️";
+    if (daylightStatus != null) {
+      document.getElementById("weatherIcon").textContent = daylightStatus ? "☀️" : "🌙";
+    }
     document.getElementById("heatIndex").textContent = "Feels Like " + Math.round(obs.imperial.heatIndex) + "°";
     const wind = obs.imperial.windSpeed;
     const gust = obs.imperial.windGust;
