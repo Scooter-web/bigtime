@@ -578,11 +578,9 @@ async function fetchPWS(updateUI = true) {
   }
 }
 // Source switcher
-function temperatureDifferencePercent(a, b){
+function temperatureDifference(a, b){
   if (a == null || b == null) return null;
-  const mean = (Math.abs(a) + Math.abs(b)) / 2;
-  if (mean === 0) return a === b ? 0 : null;
-  return (Math.abs(a - b) / mean) * 100;
+  return Math.abs(a - b);
 }
 function updateSourceIndicator(){
   const src = sourceSelect.value;
@@ -607,8 +605,8 @@ async function updateFromSource(){
     fetchOutdoorWeather(loc, false)
   ]);
   if (generation !== sourceUpdateGeneration) return;
-  const difference = temperatureDifferencePercent(pwsTemp, outdoorTemp);
-  if (outdoorTemp != null && ((pwsTemp == null) || (difference != null && difference > 10))){
+  const difference = temperatureDifference(pwsTemp, outdoorTemp);
+  if (outdoorTemp != null && ((pwsTemp == null) || (difference != null && difference > 2))){
     sourceSelect.value = 'outdoor';
     saveSettings();
     updateSourceIndicator();
@@ -616,7 +614,7 @@ async function updateFromSource(){
     if (generation !== sourceUpdateGeneration) return;
     document.getElementById('status').textContent = pwsTemp == null
       ? 'Switched to Open-Meteo (PWS unavailable)'
-      : `Switched to Open-Meteo (${difference.toFixed(0)}% PWS difference)`;
+      : `Switched to Open-Meteo (${difference.toFixed(1)}° PWS difference)`;
     fetchTomorrowForecast(loc);
   } else {
     await fetchPWS();
