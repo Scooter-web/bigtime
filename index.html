@@ -361,9 +361,10 @@ function setWindDirection(direction){
     arrow.style.transform = 'translateX(-50%) rotate(0deg)';
     return;
   }
-  const degrees = (((direction % 360) + 360) % 360 + 180) % 360;
-  label.textContent = `${Math.round(degrees) % 360}°`;
-  arrow.style.transform = `translateX(-50%) rotate(${degrees}deg)`;
+  const degreesFrom = ((direction % 360) + 360) % 360;
+  const degreesToward = (degreesFrom + 180) % 360;
+  label.textContent = `${Math.round(degreesFrom) % 360}°`;
+  arrow.style.transform = `translateX(-50%) rotate(${degreesToward}deg)`;
 }
 function weatherEmoji(code, isDay = true){
   if (code === 0) return isDay ? '☀️' : '🌙';
