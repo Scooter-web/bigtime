@@ -691,6 +691,20 @@ async function updateFromSource(){
     fetchOutdoorWeather(loc, false)
   ]);
   if (generation !== sourceUpdateGeneration) return;
+
+  if (sourceMode === 'manual'){
+    if (src === 'outdoor'){
+      await fetchOutdoorWeather(loc);
+      if (generation !== sourceUpdateGeneration) return;
+      fetchTomorrowForecast(loc);
+    } else {
+      await fetchPWS();
+      if (generation !== sourceUpdateGeneration) return;
+      fetchTomorrowForecast('huntertown');
+    }
+    return;
+  }
+
   const difference = temperatureDifference(pwsTemp, outdoorTemp);
 
   if (src === 'outdoor'){
@@ -733,32 +747,38 @@ const locationSelect = document.getElementById('locationSelect');
 const settingsBtn = document.getElementById('settingsBtn');
 const settingsPanel = document.getElementById('settingsPanel');
 const closeSettings = document.getElementById('closeSettings');
+let sourceMode = 'auto';
 function loadSettings(){
   try{
     const s = localStorage.getItem('bigtime.settings');
     if (s){
       const parsed = JSON.parse(s);
-      if (parsed.source) sourceSelect.value = parsed.source;
+      sourceMode = parsed.sourceMode === 'manual' ? 'manual' : 'auto';
+      sourceSelect.value = sourceMode === 'manual' && parsed.source
+        ? parsed.source
+        : 'pws';
       if (parsed.location) locationSelect.value = parsed.location;
     }
   }catch(e){}
 }
-function saveSettings(){
+function saveSettings(mode = sourceMode){
   try{
+    sourceMode = mode;
     localStorage.setItem('bigtime.settings', JSON.stringify({
       source: sourceSelect.value,
-      location: locationSelect.value
+      location: locationSelect.value,
+      sourceMode
     }));
   }catch(e){}
 }
 settingsBtn.addEventListener('click', () => settingsPanel.classList.add('open'));
 closeSettings.addEventListener('click', () => {
   settingsPanel.classList.remove('open');
-  saveSettings();
+  saveSettings('manual');
   updateFromSource();
 });
 sourceSelect.addEventListener('change', () => {
-  saveSettings();
+  saveSettings('manual');
   updateFromSource();
 });
 locationSelect.addEventListener('change', () => {
