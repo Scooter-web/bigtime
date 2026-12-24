@@ -685,12 +685,6 @@ async function updateFromSource(){
   const loc = document.getElementById('locationSelect').value;
   const generation = ++sourceUpdateGeneration;
   updateSourceIndicator();
-  if (src === 'outdoor'){
-    await fetchOutdoorWeather(loc);
-    if (generation !== sourceUpdateGeneration) return;
-    fetchTomorrowForecast(loc);
-    return;
-  }
 
   const [pwsTemp, outdoorTemp] = await Promise.all([
     fetchPWS(false),
@@ -698,6 +692,26 @@ async function updateFromSource(){
   ]);
   if (generation !== sourceUpdateGeneration) return;
   const difference = temperatureDifference(pwsTemp, outdoorTemp);
+
+  if (src === 'outdoor'){
+    if (pwsTemp != null && (outdoorTemp == null || difference <= 2)){
+      sourceSelect.value = 'pws';
+      saveSettings();
+      updateSourceIndicator();
+      await fetchPWS();
+      if (generation !== sourceUpdateGeneration) return;
+      document.getElementById('status').textContent = outdoorTemp == null
+        ? 'Switched to PWS (Open-Meteo unavailable)'
+        : `Switched to PWS (${difference.toFixed(1)}° temperature difference)`;
+      fetchTomorrowForecast('huntertown');
+    } else {
+      await fetchOutdoorWeather(loc);
+      if (generation !== sourceUpdateGeneration) return;
+      fetchTomorrowForecast(loc);
+    }
+    return;
+  }
+
   if (outdoorTemp != null && ((pwsTemp == null) || (difference != null && difference > 2))){
     sourceSelect.value = 'outdoor';
     saveSettings();
