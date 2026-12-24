@@ -572,6 +572,7 @@ async function fetchOutdoorWeather(key, updateUI = true){
       document.getElementById('heatIndex').textContent = '';
     }
     document.getElementById('status').textContent = 'Last updated: ' + new Date().toLocaleTimeString();
+    return tempF;
   } catch (err){
     console.error(err);
     if (updateUI) document.getElementById('status').textContent = 'Weather error: ' + (err.message || err);
@@ -707,9 +708,21 @@ async function updateFromSource(){
       if (generation !== sourceUpdateGeneration) return;
       fetchTomorrowForecast(loc);
     } else {
-      await fetchPWS();
+      const currentTemp = await fetchPWS();
       if (generation !== sourceUpdateGeneration) return;
-      fetchTomorrowForecast('huntertown');
+      if (currentTemp == null && outdoorTemp != null){
+        sourceSelect.value = 'outdoor';
+        saveSettings('auto');
+        updateSourceIndicator();
+        const fallbackTemp = await fetchOutdoorWeather(loc);
+        if (generation !== sourceUpdateGeneration) return;
+        if (fallbackTemp != null){
+          document.getElementById('status').textContent = 'Switched to Open-Meteo (PWS unavailable)';
+        }
+        fetchTomorrowForecast(loc);
+      } else {
+        fetchTomorrowForecast('huntertown');
+      }
     }
     return;
   }
