@@ -354,6 +354,18 @@ function heatIndex(T,R){
   const HI = -42.379 + 2.04901523 * T + 10.14333127 * R - 0.22475541 * T * R - 6.83783e-3 * T * T - 5.481717e-2 * R * R + 1.22874e-3 * T * T * R + 8.5282e-4 * T * R * R - 1.99e-6 * T * T * R * R;
   return Math.round(HI);
 }
+
+async function fetchWeatherWithTimeout(url){
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    return { response, data: await response.json() };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 function setWindDirection(direction){
   const label = document.getElementById('windDirection');
   const arrow = document.getElementById('windDirectionArrow');
@@ -410,9 +422,8 @@ async function fetchTomorrowForecast(key){
       `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum` +
       `&hourly=temperature_2m,weather_code,is_day&current=temperature_2m` +
       `&forecast_days=2&timezone=auto&temperature_unit=fahrenheit&precipitation_unit=inch`;
-    const res = await fetch(url);
+    const { response: res, data } = await fetchWeatherWithTimeout(url);
     if (!res.ok) throw new Error('Forecast fetch failed: ' + res.status);
-    const data = await res.json();
     const daily = data.daily;
     if (!daily || !daily.time) throw new Error('No forecast data');
 
@@ -500,9 +511,8 @@ async function fetchOutdoorWeather(key, updateUI = true){
                 `&current_weather=true&hourly=relativehumidity_2m,windgusts_10m` +
                 `&daily=precipitation_sum,windspeed_10m_max,windgusts_10m_max` +
                 `&start_date=${yesterday}&end_date=${today}&timezone=auto&temperature_unit=fahrenheit&windspeed_unit=mph&precipitation_unit=inch`;
-    const res = await fetch(url);
+    const { response: res, data } = await fetchWeatherWithTimeout(url);
     if (!res.ok) throw new Error('Weather fetch failed: ' + res.status);
-    const data = await res.json();
     const current = data.current_weather || {};
     const tempF = current.temperature != null ? Math.round(current.temperature) : null;
     daylightStatus = current.is_day === 0 || current.is_day === 1
@@ -575,9 +585,8 @@ async function fetchPWS(updateUI = true) {
   try {
     // 1. Current observation
     const currentUrl = `https://api.weather.com/v2/pws/observations/current?stationId=${stationId}&format=json&units=e&apiKey=${apiKey}`;
-    const res = await fetch(currentUrl);
+    const { response: res, data } = await fetchWeatherWithTimeout(currentUrl);
     if (!res.ok) throw new Error("Current observation failed (" + res.status + ")");
-    const data = await res.json();
     const obs = data.observations?.[0];
     if (!obs) throw new Error("No observation data");
     const tempF = obs.imperial?.temp != null ? Math.round(obs.imperial.temp) : null;
