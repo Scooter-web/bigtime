@@ -311,10 +311,7 @@
   <div class="settings-card">
     <div class="setting-row">
       <span class="setting-label">Temperature Source</span>
-      <select id="sourceSelect">
-        <option value="pws">PWS (KINHUNTE19)</option>
-        <option value="outdoor">Outdoor (Open-Meteo)</option>
-      </select>
+      <span>Automatic: PWS by default; Open-Meteo if the difference exceeds 2°F or PWS is unavailable.</span>
     </div>
     <div class="setting-row" id="outdoorLocRow">
       <span class="setting-label">Outdoor Location</span>
@@ -684,17 +681,15 @@ function temperatureDifference(a, b){
   if (a == null || b == null) return null;
   return Math.abs(a - b);
 }
+let activeSource = 'pws';
 function updateSourceIndicator(){
-  const src = sourceSelect.value;
   document.getElementById('sourceIndicator').textContent =
-    src === 'outdoor' ? 'Source: Open-Meteo' : 'Source: PWS';
+    activeSource === 'outdoor' ? 'Source: Open-Meteo' : 'Source: PWS';
 }
 let sourceUpdateGeneration = 0;
 async function updateFromSource(){
-  const src = document.getElementById('sourceSelect').value;
   const loc = document.getElementById('locationSelect').value;
   const generation = ++sourceUpdateGeneration;
-  updateSourceIndicator();
 
   const [pwsTemp, outdoorTemp] = await Promise.all([
     fetchPWS(false),
@@ -702,105 +697,59 @@ async function updateFromSource(){
   ]);
   if (generation !== sourceUpdateGeneration) return;
 
-  if (sourceMode === 'manual'){
-    if (src === 'outdoor'){
-      await fetchOutdoorWeather(loc);
-      if (generation !== sourceUpdateGeneration) return;
-      fetchTomorrowForecast(loc);
-    } else {
-      const currentTemp = await fetchPWS();
-      if (generation !== sourceUpdateGeneration) return;
-      if (currentTemp == null && outdoorTemp != null){
-        sourceSelect.value = 'outdoor';
-        saveSettings('auto');
-        updateSourceIndicator();
-        const fallbackTemp = await fetchOutdoorWeather(loc);
-        if (generation !== sourceUpdateGeneration) return;
-        if (fallbackTemp != null){
-          document.getElementById('status').textContent = 'Switched to Open-Meteo (PWS unavailable)';
-        }
-        fetchTomorrowForecast(loc);
-      } else {
-        fetchTomorrowForecast('huntertown');
-      }
-    }
-    return;
-  }
-
   const difference = temperatureDifference(pwsTemp, outdoorTemp);
+  const previousSource = activeSource;
+  activeSource = outdoorTemp != null &&
+    (pwsTemp == null || (difference != null && difference > 2))
+    ? 'outdoor'
+    : 'pws';
+  updateSourceIndicator();
 
-  if (src === 'outdoor'){
-    if (pwsTemp != null && (outdoorTemp == null || difference <= 2)){
-      sourceSelect.value = 'pws';
-      saveSettings();
-      updateSourceIndicator();
-      await fetchPWS();
-      if (generation !== sourceUpdateGeneration) return;
-      document.getElementById('status').textContent = outdoorTemp == null
-        ? 'Switched to PWS (Open-Meteo unavailable)'
-        : `Switched to PWS (${difference.toFixed(1)}° temperature difference)`;
-      fetchTomorrowForecast('huntertown');
-    } else {
-      await fetchOutdoorWeather(loc);
-      if (generation !== sourceUpdateGeneration) return;
-      fetchTomorrowForecast(loc);
-    }
-    return;
-  }
-
-  if (outdoorTemp != null && ((pwsTemp == null) || (difference != null && difference > 2))){
-    sourceSelect.value = 'outdoor';
-    saveSettings();
-    updateSourceIndicator();
+  if (activeSource === 'outdoor'){
     await fetchOutdoorWeather(loc);
     if (generation !== sourceUpdateGeneration) return;
-    document.getElementById('status').textContent = pwsTemp == null
-      ? 'Switched to Open-Meteo (PWS unavailable)'
-      : `Switched to Open-Meteo (${difference.toFixed(1)}° PWS difference)`;
+    if (previousSource !== activeSource){
+      document.getElementById('status').textContent = pwsTemp == null
+        ? 'Switched to Open-Meteo (PWS unavailable)'
+        : `Switched to Open-Meteo (${difference.toFixed(1)}° PWS difference)`;
+    }
     fetchTomorrowForecast(loc);
   } else {
     await fetchPWS();
+    if (generation !== sourceUpdateGeneration) return;
+    if (previousSource !== activeSource && pwsTemp != null){
+      document.getElementById('status').textContent = outdoorTemp == null
+        ? 'Switched to PWS (Open-Meteo unavailable)'
+        : `Switched to PWS (${difference.toFixed(1)}° temperature difference)`;
+    }
     fetchTomorrowForecast('huntertown');
   }
 }
 // Settings
-const sourceSelect = document.getElementById('sourceSelect');
 const locationSelect = document.getElementById('locationSelect');
 const settingsBtn = document.getElementById('settingsBtn');
 const settingsPanel = document.getElementById('settingsPanel');
 const closeSettings = document.getElementById('closeSettings');
-let sourceMode = 'auto';
 function loadSettings(){
   try{
     const s = localStorage.getItem('bigtime.settings');
     if (s){
       const parsed = JSON.parse(s);
-      sourceMode = parsed.sourceMode === 'manual' ? 'manual' : 'auto';
-      sourceSelect.value = sourceMode === 'manual' && parsed.source
-        ? parsed.source
-        : 'pws';
       if (parsed.location) locationSelect.value = parsed.location;
     }
   }catch(e){}
 }
-function saveSettings(mode = sourceMode){
+function saveSettings(){
   try{
-    sourceMode = mode;
     localStorage.setItem('bigtime.settings', JSON.stringify({
-      source: sourceSelect.value,
-      location: locationSelect.value,
-      sourceMode
+      location: locationSelect.value
     }));
   }catch(e){}
 }
 settingsBtn.addEventListener('click', () => settingsPanel.classList.add('open'));
 closeSettings.addEventListener('click', () => {
   settingsPanel.classList.remove('open');
-  saveSettings('manual');
-  updateFromSource();
-});
-sourceSelect.addEventListener('change', () => {
-  saveSettings('manual');
+  saveSettings();
   updateFromSource();
 });
 locationSelect.addEventListener('change', () => {
@@ -809,6 +758,7 @@ locationSelect.addEventListener('change', () => {
 });
 // Start
 loadSettings();
+updateSourceIndicator();
 updateFromSource();
 setInterval(updateFromSource, 3 * 60 * 1000);
 </script>
